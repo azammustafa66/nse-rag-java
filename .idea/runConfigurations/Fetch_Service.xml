@@ -1,0 +1,10 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Fetch Service" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="nserag.fetchservice.FetchServiceApplication" />
+    <module name="fetch-service" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/fetch-service" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

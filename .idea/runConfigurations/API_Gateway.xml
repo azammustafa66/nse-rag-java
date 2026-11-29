@@ -1,0 +1,10 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="API Gateway" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="gateway.ApiGatewayApplication" />
+    <module name="api-gateway" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/api-gateway" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>
