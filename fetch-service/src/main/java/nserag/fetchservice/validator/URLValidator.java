@@ -1,5 +1,7 @@
 package nserag.fetchservice.validator;
 
+import lombok.RequiredArgsConstructor;
+import nserag.fetchservice.config.NSEProperties;
 import nserag.fetchservice.exception.DisallowedUrlException;
 import org.springframework.stereotype.Component;
 
@@ -8,9 +10,10 @@ import java.util.Locale;
 import java.util.Set;
 
 @Component
+@RequiredArgsConstructor
 public class URLValidator {
 
-    private static final Set<String> ALLOWED_HOSTS = Set.of("www.nseindia.in", "www.nseindia.com", "nsearchives.nseindia.in", "nsearchives.nseindia.com", "www.bseindia.com");
+    private final NSEProperties props;
 
     public URI validate(String url) {
         if (url == null || url.isBlank()) {
@@ -29,7 +32,7 @@ public class URLValidator {
         }
 
         String host = uri.getHost();
-        if (host == null || !ALLOWED_HOSTS.contains(host.toLowerCase(Locale.ROOT))) {
+        if (host == null || !props.allowedHosts().contains(host.toLowerCase(Locale.ROOT))) {
             throw new DisallowedUrlException("Downloads are only allowed from NSE/BSE, not: " + url);
         }
 

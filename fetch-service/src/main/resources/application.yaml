@@ -1,3 +1,16 @@
 spring:
   application:
     name: fetch-service
+
+# All our custom settings live under "nse:".
+nse:
+  base-url: https://www.nseindia.com
+  user-agent: IndianFilingsResearch/0.1
+  storage-dir: ./data/raw
+  allowed-hosts:
+    - www.nseindia.com
+    - nsearchives.nseindia.com
+    - nsearchives.nseindia.in
+    - www.bseindia.com
+  connect-timeout: 60s
+  read-timeout: 300s

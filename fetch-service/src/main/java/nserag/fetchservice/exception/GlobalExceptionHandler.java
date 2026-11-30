@@ -34,21 +34,15 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpStatusCodeException.class)
     public ProblemDetail handleUpstreamError(HttpStatusCodeException e) {
-
-        // Full details go to OUR log, where only we can read them: status AND body.
-        // log.warn = "something went wrong, but the app itself is fine".
         log.warn("NSE returned {}: {}", e.getStatusCode(), e.getResponseBodyAsString());
-
-        // The caller gets only the status code, never NSE's raw response body.
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY,
                 "NSE returned " + e.getStatusCode().value());
     }
 
-    // Thrown when we can't reach the server at all: DNS failure, connection
-    // refused, timeout. There was no answer, good or bad.
     @ExceptionHandler(ResourceAccessException.class)
     public ProblemDetail handleUnreachable(ResourceAccessException e) {
         // 503: "the service we depend on is unavailable right now".
+        log.warn("NSE server unavailable");
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                 "Could not reach NSE: " + e.getMessage());
     }

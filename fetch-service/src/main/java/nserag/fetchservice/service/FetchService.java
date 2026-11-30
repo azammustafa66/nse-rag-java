@@ -1,6 +1,7 @@
 package nserag.fetchservice.service;
 
 import lombok.RequiredArgsConstructor;
+import nserag.fetchservice.config.NSEProperties;
 import nserag.fetchservice.dto.DownloadResult;
 import nserag.fetchservice.exception.InvalidDocumentException;
 import nserag.fetchservice.exception.NSEAccessDeniedException;
@@ -14,6 +15,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -24,6 +26,7 @@ public class FetchService {
 
     private final RestClient client;
     private final URLValidator validator;
+    private final NSEProperties props;
 
     private static final byte[] PDF_MARKER = "%PDF-".getBytes(StandardCharsets.US_ASCII);
 
@@ -77,18 +80,27 @@ public class FetchService {
     }
 
     private Path save(String hash, byte[] content) {
+        Path temp = null;
+
         try {
-            Path folder = Path.of("data", "raw");
+            Path folder = props.storageDir();
             Files.createDirectories(folder);
             Path file = folder.resolve(hash + ".pdf");
 
-            if (Files.notExists(file)) {
-                Files.write(file, content);
-            }
+            if (Files.exists(file)) return file;
 
+            temp = Files.createTempFile(folder, hash, ".part");
+            Files.write(temp, content);
+            Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE);
             return file;
         } catch (IOException e) {
             throw new UncheckedIOException("Could not save file for hash " + hash, e);
+        } finally {
+            try {
+                if (temp != null) Files.deleteIfExists(temp);
+            } catch (IOException ignored) {
+
+            }
         }
     }
 }
