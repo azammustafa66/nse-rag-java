@@ -1,11 +1,15 @@
 package nserag.fetchservice.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import nserag.fetchservice.config.NSEProperties;
 import nserag.fetchservice.dto.DownloadResult;
+import nserag.fetchservice.exception.DisallowedUrlException;
 import nserag.fetchservice.exception.InvalidDocumentException;
 import nserag.fetchservice.exception.NSEAccessDeniedException;
+import nserag.fetchservice.exception.UpstreamErrorException;
 import nserag.fetchservice.validator.URLValidator;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -22,6 +26,7 @@ import java.util.HexFormat;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class FetchService {
 
     private final RestClient client;
@@ -29,18 +34,13 @@ public class FetchService {
     private final NSEProperties props;
 
     private static final byte[] PDF_MARKER = "%PDF-".getBytes(StandardCharsets.US_ASCII);
+    private static final int MAX_REDIRECTS = 5;
 
     public DownloadResult download(String url) {
         URI uri = validator.validate(url);
-        byte[] content = client.get()
-                .uri(uri)
-                .retrieve()
-                .onStatus(status -> status.value() == 401 || status.value() == 403, (request, response) -> {
-                    throw new NSEAccessDeniedException("NSE denied access: " + response.getStatusCode() + " for " + url);
-                })
-                .body(byte[].class);
+        byte[] content = fetchFollowingRedirects(uri);
 
-        if (content == null || content.length == 0) {
+        if (content.length == 0) {
             throw new InvalidDocumentException("Empty Response from " + url);
         }
         if (!looksLikePDF(content)) {
@@ -101,6 +101,60 @@ public class FetchService {
             } catch (IOException ignored) {
 
             }
+        }
+    }
+
+    private byte[] fetchFollowingRedirects(URI start) {
+        URI current = start;
+        for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
+            final URI target = current;
+            FetchResult result = client.get()
+                    .uri(target)
+                    .exchange((request, response) -> {
+                        HttpStatusCode status = response.getStatusCode();
+                        if (status.value() == 401 || status.value() == 403) {
+                            throw new NSEAccessDeniedException("NSE denied access : " + status + " for " + target);
+                        }
+                        if (status.is3xxRedirection()) {
+                            String location = response.getHeaders().getFirst("Location");
+                            if (location == null) {
+                                throw new InvalidDocumentException("Redirect without a location header from " + target);
+                            }
+
+                            URI next = target.resolve(location);
+                            try {
+                                validator.validate(next.toString());
+                            } catch (DisallowedUrlException e) {
+                                throw new InvalidDocumentException("Disallowed URL " + next);
+                            }
+
+                            log.info("Following redirect from " + target + " to " + next);
+                            return FetchResult.redirect(next);
+                        }
+
+                        if (status.isError()) {
+                            throw new UpstreamErrorException(status.value(), target.toString());
+                        }
+
+                        return FetchResult.parse(response.getBody().readAllBytes());
+                    });
+
+            if (result.body() != null) {
+                return result.body();
+            }
+            current = result.redirectTo();
+        }
+
+        throw new InvalidDocumentException("Too many redirects " + start);
+    }
+
+    private record FetchResult(byte[] body, URI redirectTo) {
+        static FetchResult parse(byte[] body) {
+            return new FetchResult(body, null);
+        }
+
+        static FetchResult redirect(URI next) {
+            return new FetchResult(null, next);
         }
     }
 }

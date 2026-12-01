@@ -4,10 +4,11 @@ spring:
 
 # All our custom settings live under "nse:".
 nse:
-  base-url: https://www.nseindia.com
+  base-url: https://www.nseindia.in
   user-agent: IndianFilingsResearch/0.1
   storage-dir: ./data/raw
   allowed-hosts:
+    - www.nseindia.in
     - www.nseindia.com
     - nsearchives.nseindia.com
     - nsearchives.nseindia.in

@@ -53,4 +53,11 @@ public class GlobalExceptionHandler {
         // NSE wasn't involved at all, because we never sent the request.
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
     }
+
+    @ExceptionHandler(UpstreamErrorException.class)
+    public ProblemDetail handleUpstreamErrorStatus(UpstreamErrorException e) {
+        log.warn(e.getMessage());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY,
+                "NSE returned " + e.getStatus());
+    }
 }
