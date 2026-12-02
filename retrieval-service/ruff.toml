@@ -1,0 +1,11 @@
+target-version = "py312"
+line-length = 100
+
+[format]
+quote-style = "single"
+indent-style = "tab"
+docstring-code-format = true
+docstring-code-line-length = 50
+
+[lint]
+extend-select = ["I"]
