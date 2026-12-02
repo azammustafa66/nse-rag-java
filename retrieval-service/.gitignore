@@ -1,0 +1,38 @@
+# Operating system files
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Editors and IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.sublime-workspace
+
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Common build and dependency directories
+node_modules/
+dist/
+build/
+out/
+target/
+vendor/
+*.log
+
+# Python
+__pycache__/
+*.py[oc]
+wheels/
+*.egg-info
+.venv/
