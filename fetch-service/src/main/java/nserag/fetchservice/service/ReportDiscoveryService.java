@@ -6,6 +6,7 @@ import nserag.fetchservice.dto.nse.NSEAnnualReport;
 import nserag.fetchservice.dto.nse.NSEReportsResponse;
 import nserag.fetchservice.exception.InvalidDocumentException;
 import nserag.fetchservice.exception.NSEAccessDeniedException;
+import nserag.fetchservice.exception.ReportNotFoundException;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -74,6 +75,16 @@ public class ReportDiscoveryService {
         }
 
         return new ArrayList<>(latest.values());
+    }
+
+    public AnnualReport findReport(String symbol, String filingId) {
+        for (AnnualReport report : fetchAnnualReports(symbol)) {
+            if (report.filingId().equalsIgnoreCase(filingId)) {
+                return report;
+            }
+        }
+
+        throw new ReportNotFoundException("No report found for " + symbol + " with " + filingId);
     }
 
     private static Optional<AnnualReport> toAnnualReport(String symbol, NSEAnnualReport raw) {

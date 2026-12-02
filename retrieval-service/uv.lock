@@ -1137,14 +1137,14 @@ requires-dist = [
     { name = "numpy", specifier = "==2.5.5" },
     { name = "pdfplumber", specifier = "==0.11.11" },
     { name = "pgvector", specifier = "==0.5.1" },
-    { name = "protobuf", specifier = ">=7.36.2" },
+    { name = "protobuf", specifier = "==7.36.2" },
     { name = "psycopg", extras = ["binary"], specifier = "==3.3.9" },
     { name = "pydantic-settings", specifier = "==2.16.3" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "grpcio-tools", specifier = ">=1.86.0" },
+    { name = "grpcio-tools", specifier = "==1.86.0" },
     { name = "isort", specifier = "==9.0.2" },
     { name = "pytest", specifier = "==9.2.0" },
     { name = "rank-bm25", specifier = "==0.2.2" },

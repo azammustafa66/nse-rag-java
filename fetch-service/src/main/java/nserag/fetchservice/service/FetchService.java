@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
@@ -22,7 +23,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
+import java.util.*;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 @Service
 @RequiredArgsConstructor
@@ -34,7 +37,9 @@ public class FetchService {
     private final NSEProperties props;
 
     private static final byte[] PDF_MARKER = "%PDF-".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] ZIP_MARKER = {0x50, 0x4B, 0x03, 0x04};
     private static final int MAX_REDIRECTS = 5;
+    private static final int MAX_PDF_BYTES = 200 * 1024 * 1024;
 
     public DownloadResult download(String url) {
         URI uri = validator.validate(url);
@@ -43,6 +48,10 @@ public class FetchService {
         if (content.length == 0) {
             throw new InvalidDocumentException("Empty Response from " + url);
         }
+        if (isZip(content)) {
+            content = extractPdfFromZip(content);
+        }
+
         if (!looksLikePDF(content)) {
             throw new InvalidDocumentException("Not a PDF " + url);
         }
@@ -54,19 +63,18 @@ public class FetchService {
 
     private boolean looksLikePDF(byte[] content) {
         int searchLimit = Math.min(content.length, 1024);
-
         for (int i = 0; i + PDF_MARKER.length <= searchLimit; i++) {
-            boolean matches = true;
-            for (int j = 0; j < PDF_MARKER.length; j++) {
-                if (content[i + j] != PDF_MARKER[j]) {
-                    matches = false;
-                    break;
-                }
+            // At position i: are the next 5 bytes equal to the marker? (both ranges are 5 long)
+            if (Arrays.equals(content, i, i + PDF_MARKER.length, PDF_MARKER, 0, PDF_MARKER.length)) {
+                return true;
             }
-            if (matches) return true;
         }
-
         return false;
+    }
+
+    private boolean isZip(byte[] content) {
+        if (content.length < ZIP_MARKER.length) return false;
+        return Arrays.equals(content, 0, ZIP_MARKER.length, ZIP_MARKER, 0, ZIP_MARKER.length);
     }
 
     private String sha256(byte[] content) {
@@ -146,6 +154,74 @@ public class FetchService {
         }
 
         throw new InvalidDocumentException("Too many redirects " + start);
+    }
+
+    private byte[] extractPdfFromZip(byte[] zipBytes) {
+        List<String> pdfs = listPdfEntries(zipBytes);
+        String chosen = choosePdf(pdfs);
+        return readEntry(zipBytes, chosen);
+    }
+
+    private List<String> listPdfEntries(byte[] zipBytes) {
+        List<String> pdfs = new ArrayList<>();
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(zipBytes))) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                String name = entry.getName();
+                boolean isPDF = name.toLowerCase(Locale.ROOT).endsWith(".pdf");
+                boolean isMacJunk = name.startsWith("__MACOSX/");
+                if (!entry.isDirectory() && isPDF && !isMacJunk) {
+                    pdfs.add(name);
+                }
+            }
+        } catch (IOException e) {
+            throw new InvalidDocumentException("Corrupt Zip " + e.getMessage());
+        }
+        return pdfs;
+    }
+
+    private byte[] readEntry(byte[] zipBytes, String wanted) {
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(zipBytes))) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                if (entry.getName().equals(wanted)) {
+                    byte[] bytes = zip.readNBytes(MAX_PDF_BYTES + 1);
+                    if (bytes.length > MAX_PDF_BYTES) {
+                        throw new InvalidDocumentException("PDF inside ZIP is larger than 200 MB, refusing");
+                    }
+                    return bytes;
+                }
+            }
+        } catch (Exception e) {
+            throw new InvalidDocumentException("Corrupt ZIP " + e.getMessage());
+        }
+
+        throw new InvalidDocumentException("Entry not found on second read: " + wanted);
+    }
+
+    private String choosePdf(List<String> pdfs) {
+        if (pdfs.isEmpty()) {
+            throw new InvalidDocumentException("No pdfs found in ZIP");
+        }
+        if (pdfs.size() == 1) {
+            return pdfs.getFirst();
+        }
+
+        List<String> candidates = new ArrayList<>();
+        for (String name : pdfs) {
+            String lower = name.toLowerCase(Locale.ROOT);
+            boolean looksLikeReport = lower.contains("annual") || lower.contains("integrated") || lower.startsWith("ar_");
+            boolean looksLikeNotice = lower.contains("notice") || lower.contains("agm");
+            if (looksLikeReport && !looksLikeNotice) {
+                candidates.add(name);
+            }
+        }
+
+        if (candidates.size() == 1) {
+            return candidates.getFirst();
+        }
+
+        throw new InvalidDocumentException("Multiple pdfs found in ZIP, no single PDF found");
     }
 
     private record FetchResult(byte[] body, URI redirectTo) {

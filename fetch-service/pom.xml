@@ -27,7 +27,6 @@
 
     <dependencies>
         <!-- ========== Core web + actuator ========== -->
-        <!-- Boot 4 name for the old spring-boot-starter-web; brings RestClient + Jackson -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
@@ -42,47 +41,18 @@
         </dependency>
 
         <!-- ========== HTTP client with cookie store (NSE session) ========== -->
-        <!-- Version managed by the Boot BOM -->
         <dependency>
             <groupId>org.apache.httpcomponents.client5</groupId>
             <artifactId>httpclient5</artifactId>
         </dependency>
 
         <!-- ========== Rate limiting ========== -->
-        <!-- Core module only: plain Java API, no Spring Boot starter needed -->
         <dependency>
             <groupId>io.github.resilience4j</groupId>
             <artifactId>resilience4j-ratelimiter</artifactId>
             <version>${resilience4j.version}</version>
         </dependency>
-        <!-- Retry: Spring Framework 7's built-in @Retryable (spring-core,
-             enable with @EnableResilientMethods), so no extra dependency -->
 
-        <!-- ========== Persistence (dedup table + outbox/status) ========== -->
-<!--        <dependency>-->
-<!--            <groupId>org.springframework.boot</groupId>-->
-<!--            <artifactId>spring-boot-starter-data-jpa</artifactId>-->
-<!--        </dependency>-->
-<!--        <dependency>-->
-<!--            <groupId>org.postgresql</groupId>-->
-<!--            <artifactId>postgresql</artifactId>-->
-<!--            <scope>runtime</scope>-->
-<!--        </dependency>-->
-<!--        &lt;!&ndash; Schema migrations: Boot 4 needs the starter for auto-config &ndash;&gt;-->
-<!--        <dependency>-->
-<!--            <groupId>org.springframework.boot</groupId>-->
-<!--            <artifactId>spring-boot-starter-flyway</artifactId>-->
-<!--        </dependency>-->
-<!--        <dependency>-->
-<!--            <groupId>org.flywaydb</groupId>-->
-<!--            <artifactId>flyway-database-postgresql</artifactId>-->
-<!--        </dependency>-->
-
-<!--        &lt;!&ndash; ========== Kafka producer ========== &ndash;&gt;-->
-<!--        <dependency>-->
-<!--            <groupId>org.springframework.boot</groupId>-->
-<!--            <artifactId>spring-boot-starter-kafka</artifactId>-->
-<!--        </dependency>-->
 
         <!-- ========== Object storage for PDFs (claim-check) ========== -->
         <!-- Optional for v1: start with local disk, use this when you move to MinIO -->
@@ -93,7 +63,6 @@
         </dependency>
 
         <!-- ========== Distributed scheduler lock ========== -->
-        <!-- Optional: only needed if you run >1 instance of this service -->
         <dependency>
             <groupId>net.javacrumbs.shedlock</groupId>
             <artifactId>shedlock-spring</artifactId>
@@ -119,11 +88,6 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>org.springframework.kafka</groupId>
-            <artifactId>spring-kafka-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-testcontainers</artifactId>
             <scope>test</scope>
@@ -137,11 +101,6 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-postgresql</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-kafka</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- Stub NSE responses: 200, 403 (cookie expiry), 5xx -->
