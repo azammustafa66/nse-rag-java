@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 
 import pdfplumber
-from pdfplumber import pdf
 
 
 @dataclass(frozen=True)
@@ -14,10 +13,12 @@ def extract_pages(path: str) -> list[Page]:
 	"""
 	Extracts pages from a PDF file and returns a list of Page objects.
 	"""
-	pages = []
+	pages: list[Page] = []
 	with pdfplumber.open(path) as file:
 		for page in file.pages:
-			pages.append(Page(number=page.page_number, text=page.extract_text() or ''))
+			pages.append(
+				Page(number=page.page_number, text=page.dedupe_chars().extract_text() or '')
+			)
 
 	return pages
 
