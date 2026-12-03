@@ -1,27 +1,32 @@
+"""Compare sequential, threaded, and process-based PDF extraction."""
+
 import time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import pdfplumber
+from common import PDF
 
-PDF = (
-	'../fetch-service/data/raw/4fc4a071157f446bfc96f71763159122059c9881870e245cb9383069906bf3e8.pdf'
-)
 WORKERS = 8
 
 
 def extract_range(path: str, start: int, end: int) -> list[str]:
+	"""Extract a zero-based half-open range of pages in one worker."""
 	# Each worker opens the file ITSELF: open PDF objects can't be passed between processes.
 	with pdfplumber.open(path) as file:
 		return [file.pages[i].extract_text() or '' for i in range(start, end)]
 
 
 def split(total: int, parts: int) -> list[tuple[int, int]]:
+	"""Divide pages into approximately equal ranges."""
+	if total == 0:
+		return []
 	# 384 pages, 8 parts → (0,48), (48,96), ... so each worker gets an equal share
 	size = -(-total // parts)  # ceiling division: round UP, so nothing is left over
 	return [(i, min(i + size, total)) for i in range(0, total, size)]
 
 
 def run(executor_cls, total: int) -> float:
+	"""Time extraction with the given executor type."""
 	start = time.perf_counter()
 	with executor_cls(max_workers=WORKERS) as ex:
 		futures = [ex.submit(extract_range, PDF, a, b) for a, b in split(total, WORKERS)]

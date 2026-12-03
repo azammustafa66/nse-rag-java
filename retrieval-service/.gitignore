@@ -37,3 +37,7 @@ wheels/
 *.egg-info
 .venv/
 .pytest_cache
+
+# Numpy vectors
+*.npz
+*.npy

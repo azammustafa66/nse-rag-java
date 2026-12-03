@@ -1,3 +1,5 @@
+"""Build and query an in-memory BM25 index over document chunks."""
+
 import math
 import re
 from collections import Counter
@@ -8,6 +10,8 @@ from retrieval_service.chunking import Chunk
 
 @dataclass(frozen=True)
 class BM25Index:
+	"""Token statistics and chunks used to score lexical queries."""
+
 	chunks: list[Chunk]
 	term_freqs: list[Counter[str]]
 	doc_freqs: dict[str, int]
@@ -16,10 +20,25 @@ class BM25Index:
 
 
 def tokenize(text: str) -> list[str]:
+	"""Extract lowercase alphanumeric tokens from text.
+
+	Example:
+	    >>> tokenize('Revenue grew 10%')
+	    ['revenue', 'grew', '10']
+	"""
 	return re.findall(r'[a-z0-9]+', text.lower())
 
 
 def build_index(chunks: list[Chunk]) -> BM25Index:
+	"""Collect term and document frequencies for the supplied chunks.
+
+	Example:
+	    >>> index = build_index(
+	    ...     [Chunk('report', 1, 0, 'revenue grew')]
+	    ... )
+	    >>> index.doc_freqs['revenue']
+	    1
+	"""
 	term_freqs = []
 	doc_freq = Counter()
 	lengths = []
@@ -27,7 +46,6 @@ def build_index(chunks: list[Chunk]) -> BM25Index:
 	for chunk in chunks:
 		tokens = tokenize(chunk.text)
 		here = Counter(tokens)
-		print(here.keys())
 		doc_freq.update(here.keys())
 		term_freqs.append(here)
 		lengths.append(len(tokens))
@@ -40,6 +58,16 @@ def build_index(chunks: list[Chunk]) -> BM25Index:
 def search(
 	index: BM25Index, query: str, top_k: int = 5, k1: float = 1.5, b: float = 0.75
 ) -> list[tuple[Chunk, float]]:
+	"""Return up to top_k matching chunks, ordered by BM25 score.
+
+	Example:
+	    >>> index = build_index(
+	    ...     [Chunk('report', 1, 0, 'revenue grew')]
+	    ... )
+	    >>> results = search(index, 'revenue', top_k=1)
+	    >>> results[0][0].page
+	    1
+	"""
 	query_terms = tokenize(query)
 	N = len(index.chunks)
 
@@ -64,10 +92,3 @@ def search(
 
 	scored.sort(key=lambda x: x[1], reverse=True)
 	return scored[:top_k]
-
-
-if __name__ == '__main__':
-	tokens = tokenize(
-		'As he crossed toward the pharmacy at the corner he involuntarily turned his head because of a burst of light that had ricocheted from his temple, and saw, with that quick smile with which we greet a rainbow or a rose, a blindingly white parallelogram of sky being unloaded from the van—a dresser with mirrors across which, as across a cinema screen, passed a flawlessly clear reflection of boughs sliding and swaying not arboreally, but with a human vacillation, produced by the nature of those who were carrying this sky, these boughs, this gliding façade.'
-	)
-	print(Counter(tokens).items())

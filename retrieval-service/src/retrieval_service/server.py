@@ -1,3 +1,5 @@
+"""HTTP entry point for the retrieval service."""
+
 from fastapi import FastAPI
 
 app = FastAPI(

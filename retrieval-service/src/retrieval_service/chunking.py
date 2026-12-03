@@ -1,3 +1,5 @@
+"""Split extracted pages into overlapping, identifiable chunks."""
+
 from dataclasses import dataclass
 
 from .extraction import Page
@@ -14,12 +16,25 @@ class Chunk:
 
 	@property
 	def chunk_id(self) -> str:
-		# e.g. "4fc4a071...:112:1" means document, page 112, second chunk on that page
+		"""Return the document, page, and chunk index as a stable identifier.
+
+		Example:
+		    >>> Chunk('report', 12, 0, 'Revenue').chunk_id
+		    'report:12:0'
+		"""
 		return f'{self.doc_id}:{self.page}:{self.index}'
 
 
 def chunk_page(doc_id: str, page: Page, size: int = 2500, overlap: int = 200) -> list[Chunk]:
-	"""Split one page's text into overlapping chunks, cutting at sentence or word boundaries."""
+	"""Split a page into overlapping chunks at sentence or word boundaries.
+
+	Example:
+	    >>> chunks = chunk_page(
+	    ...     'report', Page(12, 'Revenue grew.')
+	    ... )
+	    >>> chunks[0].chunk_id, chunks[0].text
+	    ('report:12:0', 'Revenue grew.')
+	"""
 	text = page.text
 	chunks = []
 	start = 0
