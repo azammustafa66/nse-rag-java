@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package nserag.retrieval.v1;
+
+option java_package = "nserag.retrieval.v1";
+option java_multiple_files = true;
+
+service Retrieval {
+  // Hybrid retrieval: BM25 + vector search fused with RRF.
+  rpc Retrieve(RetrieveRequest) returns (RetrieveResponse);
+}
+
+message RetrieveRequest {
+  string doc_id = 1;    // SHA-256 of the source PDF
+  string question = 2;
+  int32 top_k = 3;      // 0 means use the server default
+}
+
+message RetrievedChunk {
+  string chunk_id = 1;
+  int32 page = 2;
+  string text = 3;
+  float score = 4;      // fused RRF score, for debugging
+}
+
+message RetrieveResponse {
+  repeated RetrievedChunk chunks = 1;
+}

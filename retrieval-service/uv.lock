@@ -403,6 +403,32 @@ wheels = [
 ]
 
 [[package]]
+name = "grpcio-health-checking"
+version = "1.86.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "grpcio" },
+    { name = "protobuf" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/59/8c/1cf76443faeecb47a2a8f1bd38656f5dfd8476e89f1b8b6e165f6d370c24/grpcio_health_checking-1.86.0.tar.gz", hash = "sha256:3a302544348587b4901ab1e3488e055b4ba140aa9759535aeb02fc31c3ea983e", size = 17994, upload-time = "2026-11-30T12:24:53.764Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/93/d8/0fc2665e3fe238fb8486a75cbcccb76021176cc0ecc4c5e444da176977a0/grpcio_health_checking-1.86.0-py3-none-any.whl", hash = "sha256:a5e2f515b27046c99089bf58c2b324c8fc61061212e0cd9259018dcf7cf088c5", size = 20012, upload-time = "2026-11-30T12:23:33.916Z" },
+]
+
+[[package]]
+name = "grpcio-reflection"
+version = "1.86.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "grpcio" },
+    { name = "protobuf" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a9/d7/b4ce8774a3b44082be727a08bcbecf0895aef9eea97721d2a99e56fc19cf/grpcio_reflection-1.86.0.tar.gz", hash = "sha256:aa88def5a822544ce85bc2112a10e1629fe8a0b6d98b2acf9831501a013fac8d", size = 19287, upload-time = "2026-11-30T12:24:58.495Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/de/35/3e73012368b5056e5efbffbeff6c47e7609ac7ff0c5ce050ea7ea2abda1a/grpcio_reflection-1.86.0-py3-none-any.whl", hash = "sha256:013da399ad17309b0684192ad24ce10f3910e8d0a837bd268ca6a94dd0aa3656", size = 22986, upload-time = "2026-11-30T12:24:44.995Z" },
+]
+
+[[package]]
 name = "grpcio-tools"
 version = "1.86.0"
 source = { registry = "https://pypi.org/simple" }
@@ -879,6 +905,18 @@ wheels = [
 ]
 
 [[package]]
+name = "psycopg-pool"
+version = "3.3.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/74/5e/c0664b968b102ff68b811d999c728546c48d5c1eec03e3bbaf88c0cb4472/psycopg_pool-3.3.3.tar.gz", hash = "sha256:df87b5d9d0ad7db37f6cdad4fa8ce113d250f5997f6db38e9a99192fb67f9e1d", size = 32006, upload-time = "2026-09-22T15:53:24.947Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5d/b4/452c6607a0f479465cd8a9b0d9956919fcb150050c1f83f9f11e6b8ee8dc/psycopg_pool-3.3.3-py3-none-any.whl", hash = "sha256:9b9cd6a4fcec47a410f7e82d408540e7f77b478509e91b44c1a5457a13e5ff37", size = 40304, upload-time = "2026-09-22T15:53:23.712Z" },
+]
+
+[[package]]
 name = "pyasn1"
 version = "0.6.5"
 source = { registry = "https://pypi.org/simple" }
@@ -1112,11 +1150,14 @@ dependencies = [
     { name = "fastapi", extra = ["standard"] },
     { name = "google-genai" },
     { name = "grpcio" },
+    { name = "grpcio-health-checking" },
+    { name = "grpcio-reflection" },
     { name = "numpy" },
     { name = "pdfplumber" },
     { name = "pgvector" },
     { name = "protobuf" },
     { name = "psycopg", extra = ["binary"] },
+    { name = "psycopg-pool" },
     { name = "pydantic-settings" },
 ]
 
@@ -1134,11 +1175,14 @@ requires-dist = [
     { name = "fastapi", extras = ["standard"], specifier = "==0.165.0" },
     { name = "google-genai", specifier = "==3.6.1" },
     { name = "grpcio", specifier = "==1.86.0" },
+    { name = "grpcio-health-checking", specifier = ">=1.86.0" },
+    { name = "grpcio-reflection", specifier = ">=1.86.0" },
     { name = "numpy", specifier = "==2.5.5" },
     { name = "pdfplumber", specifier = "==0.11.11" },
     { name = "pgvector", specifier = "==0.5.1" },
     { name = "protobuf", specifier = "==7.36.2" },
     { name = "psycopg", extras = ["binary"], specifier = "==3.3.9" },
+    { name = "psycopg-pool", specifier = ">=3.3.3" },
     { name = "pydantic-settings", specifier = "==2.16.3" },
 ]
 

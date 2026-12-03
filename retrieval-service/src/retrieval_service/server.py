@@ -1,18 +1,142 @@
-"""HTTP entry point for the retrieval service."""
+"""gRPC server exposing hybrid retrieval to the Java query service.
 
-from fastapi import FastAPI
+uv run python -m retrieval_service.server
+"""
 
-app = FastAPI(
-	title='Retrieval Service', description='A service for retrieving data', version='1.0.0'
-)
+import os
+import threading
+from concurrent import futures
+
+import grpc
+from dotenv import load_dotenv
+from google import genai
+from grpc_health.v1 import health, health_pb2, health_pb2_grpc
+from grpc_reflection.v1alpha import reflection
+from psycopg_pool import ConnectionPool
+
+from retrieval_service import store
+from retrieval_service.bm25 import BM25Index, build_index, search
+from retrieval_service.chunking import Chunk
+from retrieval_service.embedding import QUERY, embed
+from retrieval_service.fusion import rrf
+from retrieval_service.pb import retrieval_pb2, retrieval_pb2_grpc
+
+MAX_WORKERS = 8
+DEFAULT_TOP_K = 5
+CANDIDATES = 10  # chunks each retriever contributes to the fusion
+
+SERVICE_NAME = retrieval_pb2.DESCRIPTOR.services_by_name['Retrieval'].full_name
 
 
-@app.get('/health', summary='Health Check', description='Check the health of the retrieval service')
-def health_check() -> dict[str, str]:
+class RetrievalServicer(retrieval_pb2_grpc.RetrievalServicer):
+	"""Hybrid retrieval over chunks stored in Postgres.
+
+	The class and method names come from the proto. grpc dispatches on
+	the exact RPC name, which is why `Retrieve` keeps its capital R
+	while nothing else here does.
 	"""
-	Health check endpoint to verify that the retrieval service is running.
 
-	Returns:
-	    dict: A dictionary containing the status of the service.
-	"""
-	return {'status': 'healthy'}
+	def __init__(self, client: genai.Client, pool: ConnectionPool) -> None:
+		self.client = client
+		self.pool = pool
+		self.indexes: dict[str, tuple[list[Chunk], BM25Index]] = {}
+		self.lock = threading.Lock()
+
+	def _index_for(self, doc_id: str) -> tuple[list[Chunk], BM25Index] | None:
+		"""Chunks and BM25 index for a document, built once then cached.
+
+		BM25 needs the whole corpus to compute IDF, so this reads every
+		row for the document. Without the cache it would happen on every
+		request. Returns None when the document has no chunks stored.
+		"""
+		with self.lock:
+			cached = self.indexes.get(doc_id)
+			if cached is not None:
+				return cached
+
+			with self.pool.connection() as conn:
+				chunks = store.load_chunks(conn, doc_id)
+
+			if not chunks:
+				return None
+
+			entry = (chunks, build_index(chunks))
+			self.indexes[doc_id] = entry
+			print(f'built BM25 index for {doc_id}: {len(chunks)} chunks')
+			return entry
+
+	def Retrieve(self, request, context):
+		"""BM25 and vector search, fused with RRF. Returns top_k chunks."""
+		if not request.doc_id or not request.question:
+			context.abort(
+				grpc.StatusCode.INVALID_ARGUMENT,
+				'doc_id and question are both required',
+			)
+
+		top_k = request.top_k or DEFAULT_TOP_K
+
+		entry = self._index_for(request.doc_id)
+		if entry is None:
+			context.abort(
+				grpc.StatusCode.NOT_FOUND,
+				f'no chunks stored for doc_id {request.doc_id}',
+			)
+			return  # unreachable: abort raises
+		chunks, index = entry
+
+		query = embed(self.client, [request.question], QUERY)[0]
+
+		lexical = [c.chunk_id for c, _ in search(index, request.question, top_k=CANDIDATES)]
+
+		with self.pool.connection() as conn:
+			semantic = [
+				hit.chunk.chunk_id
+				for hit in store.search_vectors(conn, request.doc_id, query, CANDIDATES)
+			]
+
+		fused = rrf([lexical, semantic])
+		by_id = {c.chunk_id: c for c in chunks}
+
+		return retrieval_pb2.RetrieveResponse(
+			chunks=[
+				retrieval_pb2.RetrievedChunk(
+					chunk_id=chunk_id,
+					page=by_id[chunk_id].page,
+					text=by_id[chunk_id].text,
+					score=float(score),
+				)
+				for chunk_id, score in fused[:top_k]
+			]
+		)
+
+
+def serve() -> None:
+	"""Start the server and block until it is terminated."""
+	load_dotenv()
+	port = int(os.environ.get('RETRIEVAL_PORT', '50051'))
+
+	client = genai.Client(api_key=os.environ['GEMINI_API_KEY'])
+	pool = store.make_pool(max_size=MAX_WORKERS)
+
+	server = grpc.server(futures.ThreadPoolExecutor(max_workers=MAX_WORKERS))
+	retrieval_pb2_grpc.add_RetrievalServicer_to_server(RetrievalServicer(client, pool), server)
+
+	health_servicer = health.HealthServicer()
+	health_pb2_grpc.add_HealthServicer_to_server(health_servicer, server)
+	health_servicer.set(SERVICE_NAME, health_pb2.HealthCheckResponse.SERVING)
+
+	reflection.enable_server_reflection((SERVICE_NAME, reflection.SERVICE_NAME), server)
+
+	server.add_insecure_port(f'[::]:{port}')
+	server.start()
+	print(f'retrieval service listening on {port}')
+
+	try:
+		server.wait_for_termination()
+	except KeyboardInterrupt:
+		server.stop(grace=5)
+		pool.close()
+
+
+if __name__ == '__main__':
+	serve()

@@ -1,3 +1,4 @@
+extend-exclude = ["src/retrieval_service/pb"]
 target-version = "py312"
 line-length = 100
 
