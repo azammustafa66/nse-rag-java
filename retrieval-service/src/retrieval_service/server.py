@@ -15,6 +15,7 @@ from grpc_reflection.v1alpha import reflection
 from psycopg_pool import ConnectionPool
 
 from retrieval_service import store
+from retrieval_service.answer import answer_question
 from retrieval_service.bm25 import BM25Index, build_index, search
 from retrieval_service.chunking import Chunk
 from retrieval_service.embedding import QUERY, embed
@@ -65,48 +66,77 @@ class RetrievalServicer(retrieval_pb2_grpc.RetrievalServicer):
 			print(f'built BM25 index for {doc_id}: {len(chunks)} chunks')
 			return entry
 
-	def Retrieve(self, request, context):
-		"""BM25 and vector search, fused with RRF. Returns top_k chunks."""
-		if not request.doc_id or not request.question:
+	def _retrieve(
+		self, doc_id: str, question: str, top_k: int, context
+	) -> list[tuple[Chunk, float]]:
+		"""Hybrid retrieval, shared by both RPCs.
+
+		Returns (chunk, fused score) pairs in rank order. Aborts for an
+		unknown doc_id so the caller can tell "no such document" from
+		"nothing matched the question".
+		"""
+
+		if not doc_id or not question:
 			context.abort(
 				grpc.StatusCode.INVALID_ARGUMENT,
 				'doc_id and question are both required',
 			)
 
-		top_k = request.top_k or DEFAULT_TOP_K
-
-		entry = self._index_for(request.doc_id)
+		entry = self._index_for(doc_id)
 		if entry is None:
 			context.abort(
 				grpc.StatusCode.NOT_FOUND,
-				f'no chunks stored for doc_id {request.doc_id}',
+				f'no chunks stored for doc_id {doc_id}',
 			)
-			return  # unreachable: abort raises
+			return []  # unreachable: abort raises
 		chunks, index = entry
 
-		query = embed(self.client, [request.question], QUERY)[0]
+		query = embed(self.client, [question], QUERY)[0]
 
-		lexical = [c.chunk_id for c, _ in search(index, request.question, top_k=CANDIDATES)]
+		lexical = [c.chunk_id for c, _ in search(index, question, top_k=CANDIDATES)]
 
 		with self.pool.connection() as conn:
 			semantic = [
-				hit.chunk.chunk_id
-				for hit in store.search_vectors(conn, request.doc_id, query, CANDIDATES)
+				hit.chunk.chunk_id for hit in store.search_vectors(conn, doc_id, query, CANDIDATES)
 			]
 
 		fused = rrf([lexical, semantic])
 		by_id = {c.chunk_id: c for c in chunks}
 
+		return [(by_id[chunk_id], score) for chunk_id, score in fused[:top_k]]
+
+	def Retrieve(self, request, context):
+		"""BM25 and vector search, fused with RRF. Returns top_k chunks."""
+		pairs = self._retrieve(
+			request.doc_id, request.question, request.top_k or DEFAULT_TOP_K, context
+		)
+
 		return retrieval_pb2.RetrieveResponse(
 			chunks=[
 				retrieval_pb2.RetrievedChunk(
-					chunk_id=chunk_id,
-					page=by_id[chunk_id].page,
-					text=by_id[chunk_id].text,
+					chunk_id=chunk.chunk_id,
+					page=chunk.page,
+					text=chunk.text,
 					score=float(score),
 				)
-				for chunk_id, score in fused[:top_k]
+				for chunk, score in pairs
 			]
+		)
+
+	def Answer(self, request, context):
+		"""Retrieve, then generate an answer grounded in those chunks."""
+		pairs = self._retrieve(
+			request.doc_id, request.question, request.top_k or DEFAULT_TOP_K, context
+		)
+		hits = [chunk for chunk, _ in pairs]
+
+		answer = answer_question(request.question, hits, self.client)
+
+		return retrieval_pb2.AnswerResponse(
+			text=answer.text,
+			cited_pages=answer.cited_pages,
+			found=answer.found,
+			retrieved_pages=[c.page for c in hits],
 		)
 
 

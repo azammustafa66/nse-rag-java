@@ -6,8 +6,11 @@ option java_package = "nserag.retrieval.v1";
 option java_multiple_files = true;
 
 service Retrieval {
-  // Hybrid retrieval: BM25 + vector search fused with RRF.
+  // Hybrid retrieval only. Returns chunks, no generation.
   rpc Retrieve(RetrieveRequest) returns (RetrieveResponse);
+
+  // Retrieval plus grounded generation with page citations.
+  rpc Answer(AnswerRequest) returns (AnswerResponse);
 }
 
 message RetrieveRequest {
@@ -25,4 +28,17 @@ message RetrievedChunk {
 
 message RetrieveResponse {
   repeated RetrievedChunk chunks = 1;
+}
+
+message AnswerRequest {
+  string doc_id = 1;
+  string question = 2;
+  int32 top_k = 3;
+}
+
+message AnswerResponse {
+  string text = 1;
+  repeated int32 cited_pages = 2;
+  bool found = 3;                       // false when the excerpts did not contain it
+  repeated int32 retrieved_pages = 4;   // what retrieval returned, for debugging
 }

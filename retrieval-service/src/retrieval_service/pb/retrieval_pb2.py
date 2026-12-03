@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x0fretrieval.proto\x12\x13nserag.retrieval.v1\"B\n\x0fRetrieveRequest\x12\x0e\n\x06\x64oc_id\x18\x01 \x01(\t\x12\x10\n\x08question\x18\x02 \x01(\t\x12\r\n\x05top_k\x18\x03 \x01(\x05\"M\n\x0eRetrievedChunk\x12\x10\n\x08\x63hunk_id\x18\x01 \x01(\t\x12\x0c\n\x04page\x18\x02 \x01(\x05\x12\x0c\n\x04text\x18\x03 \x01(\t\x12\r\n\x05score\x18\x04 \x01(\x02\"G\n\x10RetrieveResponse\x12\x33\n\x06\x63hunks\x18\x01 \x03(\x0b\x32#.nserag.retrieval.v1.RetrievedChunk2d\n\tRetrieval\x12W\n\x08Retrieve\x12$.nserag.retrieval.v1.RetrieveRequest\x1a%.nserag.retrieval.v1.RetrieveResponseB\x17\n\x13nserag.retrieval.v1P\x01\x62\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x0fretrieval.proto\x12\x13nserag.retrieval.v1\"B\n\x0fRetrieveRequest\x12\x0e\n\x06\x64oc_id\x18\x01 \x01(\t\x12\x10\n\x08question\x18\x02 \x01(\t\x12\r\n\x05top_k\x18\x03 \x01(\x05\"M\n\x0eRetrievedChunk\x12\x10\n\x08\x63hunk_id\x18\x01 \x01(\t\x12\x0c\n\x04page\x18\x02 \x01(\x05\x12\x0c\n\x04text\x18\x03 \x01(\t\x12\r\n\x05score\x18\x04 \x01(\x02\"G\n\x10RetrieveResponse\x12\x33\n\x06\x63hunks\x18\x01 \x03(\x0b\x32#.nserag.retrieval.v1.RetrievedChunk\"@\n\rAnswerRequest\x12\x0e\n\x06\x64oc_id\x18\x01 \x01(\t\x12\x10\n\x08question\x18\x02 \x01(\t\x12\r\n\x05top_k\x18\x03 \x01(\x05\"[\n\x0e\x41nswerResponse\x12\x0c\n\x04text\x18\x01 \x01(\t\x12\x13\n\x0b\x63ited_pages\x18\x02 \x03(\x05\x12\r\n\x05\x66ound\x18\x03 \x01(\x08\x12\x17\n\x0fretrieved_pages\x18\x04 \x03(\x05\x32\xb7\x01\n\tRetrieval\x12W\n\x08Retrieve\x12$.nserag.retrieval.v1.RetrieveRequest\x1a%.nserag.retrieval.v1.RetrieveResponse\x12Q\n\x06\x41nswer\x12\".nserag.retrieval.v1.AnswerRequest\x1a#.nserag.retrieval.v1.AnswerResponseB\x17\n\x13nserag.retrieval.v1P\x01\x62\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -38,6 +38,10 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_RETRIEVEDCHUNK']._serialized_end=185
   _globals['_RETRIEVERESPONSE']._serialized_start=187
   _globals['_RETRIEVERESPONSE']._serialized_end=258
-  _globals['_RETRIEVAL']._serialized_start=260
-  _globals['_RETRIEVAL']._serialized_end=360
+  _globals['_ANSWERREQUEST']._serialized_start=260
+  _globals['_ANSWERREQUEST']._serialized_end=324
+  _globals['_ANSWERRESPONSE']._serialized_start=326
+  _globals['_ANSWERRESPONSE']._serialized_end=417
+  _globals['_RETRIEVAL']._serialized_start=420
+  _globals['_RETRIEVAL']._serialized_end=603
 # @@protoc_insertion_point(module_scope)

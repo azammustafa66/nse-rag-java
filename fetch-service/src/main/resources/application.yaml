@@ -2,6 +2,9 @@ spring:
   application:
     name: fetch-service
 
+server:
+  port: 8081
+
 # All our custom settings live under "nse:".
 nse:
   base-url: https://www.nseindia.in
