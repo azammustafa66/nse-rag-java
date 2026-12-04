@@ -41,12 +41,14 @@ public class AnswerJobService {
         this.mapper = mapper;
     }
 
+    /** Polling response; document IDs are populated only when the selected filings are ready. */
     public record Job(String jobId, String symbol, int fromFiscalYear, int toFiscalYear, String status,
                       int totalReports, int downloadedReports, int ingestedReports, int cachedReports,
                       Instant downloadsFinishedAt, Instant ingestionFinishedAt, String message,
                       boolean ready, List<String> documentIds, int pollAfterSeconds,
                       Instant createdAt, Instant updatedAt) {}
 
+    /** Persists a new job before scheduling it and returns its polling ID. */
     public String create(AnswerJobRequest request) {
         String id = UUID.randomUUID().toString();
         db.update("INSERT INTO answer_jobs (job_id,symbol,from_year,to_year,question,status) VALUES (?,?,?,?,?,'QUEUED')",
@@ -55,6 +57,7 @@ public class AnswerJobService {
         return id;
     }
 
+    /** Requeues a failed job; failed selected documents are reset during preparation. */
     public void retry(String id) {
         if (active.contains(id)) throw new ResponseStatusException(HttpStatus.CONFLICT, "Job is still finalizing; retry shortly");
         int changed = db.update("UPDATE answer_jobs SET status='QUEUED',retry_failed=TRUE,message='Retry queued',updated_at=now() WHERE job_id=? AND status='FAILED'", id);
@@ -65,6 +68,7 @@ public class AnswerJobService {
         submit(id);
     }
 
+    /** Returns persisted progress, or 404 if the job ID is unknown. */
     public Job get(String id) {
         var rows = db.query("SELECT * FROM answer_jobs WHERE job_id=?", (rs, n) -> {
             String json = rs.getString("document_ids_json");
@@ -129,6 +133,7 @@ public class AnswerJobService {
         Boolean retryFailed = db.queryForObject("SELECT retry_failed FROM answer_jobs WHERE job_id=?", Boolean.class, id);
         update(id, "DISCOVERING", "Finding annual filings");
         List<AnnualReport> filings = discovery.fetchAnnualReports(job.symbol());
+        // Select the latest original filing for each year; amendments may contain only changes.
         Map<Integer, AnnualReport> selected = new TreeMap<>();
         for (AnnualReport f : filings) {
             if (f.fiscalYear() == null || f.filingDate() == null || f.form().endsWith("/A")) continue;
@@ -156,6 +161,7 @@ public class AnswerJobService {
         }
         db.update("UPDATE answer_jobs SET downloads_finished_at=now() WHERE job_id=?", id);
         update(id, "INDEXING", "Waiting for reports to be indexed");
+        // The Python worker owns status transitions; polling avoids running ingestion on the API thread.
         Instant deadline = Instant.now().plus(Duration.ofMinutes(60));
         while (true) {
             int ingested = 0;

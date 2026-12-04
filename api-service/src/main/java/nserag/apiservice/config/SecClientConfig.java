@@ -13,12 +13,14 @@ import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import java.time.Duration;
 
+/** Creates the shared SEC client, including its user agent and per-process rate limit. */
 @Configuration
 public class SecClientConfig {
     @Bean(destroyMethod = "close")
     CloseableHttpClient secHttpClient(SecProperties props) {
         var connection = ConnectionConfig.custom().setConnectTimeout(Timeout.of(props.connectTimeout()))
                 .setSocketTimeout(Timeout.of(props.readTimeout())).build();
+        // Redirects are handled by FetchService so each target can be validated.
         return HttpClients.custom().setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()
                 .setDefaultConnectionConfig(connection).build()).disableRedirectHandling().build();
     }

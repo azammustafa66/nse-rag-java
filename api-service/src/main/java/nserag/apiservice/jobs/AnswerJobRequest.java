@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
+/** Requests one non-amended annual filing per year in an inclusive range of up to ten years. */
 public record AnswerJobRequest(
         @NotBlank @Pattern(regexp = "[A-Za-z0-9.-]{1,20}") String symbol,
         @NotNull Integer fromFiscalYear,

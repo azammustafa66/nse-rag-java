@@ -29,12 +29,14 @@ public class ReportDiscoveryService {
 
     public ReportDiscoveryService(RestClient client) { this.client = client; }
 
+    /** Returns the current SEC submissions document for a ticker. */
     public SecSubmissions fetchRaw(String symbol) {
         SecTicker ticker = resolve(symbol);
         return require(client.get().uri(SUBMISSIONS + "CIK%010d.json".formatted(ticker.cik()))
                 .retrieve().body(SecSubmissions.class), "SEC submissions response is empty");
     }
 
+    /** Returns annual filings from both recent submissions and linked history files. */
     public List<AnnualReport> fetchAnnualReports(String symbol) {
         SecTicker ticker = resolve(symbol);
         SecSubmissions submissions = fetchRaw(ticker.ticker());
@@ -55,6 +57,7 @@ public class ReportDiscoveryService {
         return reports;
     }
 
+    /** Finds a filing by its SEC accession number. */
     public AnnualReport findReport(String symbol, String filingId) {
         return fetchAnnualReports(symbol).stream().filter(r -> r.accessionNumber().equals(filingId))
                 .findFirst().orElseThrow(() -> new ReportNotFoundException("SEC filing not found: " + filingId));
@@ -96,6 +99,7 @@ public class ReportDiscoveryService {
             LocalDate filingDate = date(rows.filingDate().get(i));
             LocalDate reportDate = date(valueAt(rows.reportDate(), i));
             String url = "https://www.sec.gov/Archives/edgar/data/" + ticker.cik() + "/";
+            // Older filings may lack a primary document; SEC exposes the complete submission text.
             url += primary == null || primary.isBlank() ? accession + ".txt"
                     : accession.replace("-", "") + "/" + primary;
             out.add(new AnnualReport(company, ticker.ticker(), ticker.cik(), form, accession, filingDate,

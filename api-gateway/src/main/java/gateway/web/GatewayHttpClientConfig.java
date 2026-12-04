@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 
+/** Configures bounded gateway connections without retrying client requests. */
 @Configuration
 class GatewayHttpClientConfig {
 
@@ -23,6 +24,7 @@ class GatewayHttpClientConfig {
                 .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()
                         .setDefaultConnectionConfig(connection).setMaxConnTotal(100).setMaxConnPerRoute(50).build())
                 .setDefaultRequestConfig(RequestConfig.custom().setResponseTimeout(Timeout.ofSeconds(180)).build())
+                // Forward redirects to the caller and avoid replaying non-idempotent POSTs.
                 .disableRedirectHandling().disableAutomaticRetries().build();
     }
 

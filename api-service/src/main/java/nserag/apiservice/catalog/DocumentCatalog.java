@@ -15,7 +15,7 @@ public class DocumentCatalog {
         this.jdbc = jdbc;
     }
 
-    /** Records a download once, retaining its status on subsequent downloads. */
+    /** Stores legacy PDF content and retains the existing status on repeat downloads. */
     @Transactional
     public void record(DownloadResult result, String symbol, String fiscalYear, String filingId, OffsetDateTime publishedAt, byte[] content) {
         jdbc.update("""
@@ -31,7 +31,7 @@ public class DocumentCatalog {
         jdbc.update("INSERT INTO document_files (doc_id, content) VALUES (?, ?) ON CONFLICT (doc_id) DO NOTHING",
                 result.hash(), content);
     }
-    /** Save SEC filings separately so the PDF-only ingestion worker cannot claim them. */
+    /** Stores SEC content and metadata together while retaining status on repeat downloads. */
     @Transactional
     public void recordSec(DownloadResult result, String symbol, String fiscalYear, String filingId,
                           OffsetDateTime publishedAt, String mediaType, byte[] content) {

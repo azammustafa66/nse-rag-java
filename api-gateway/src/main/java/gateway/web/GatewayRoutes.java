@@ -15,6 +15,7 @@ import static org.springframework.cloud.gateway.server.mvc.handler.GatewayRouter
 import static org.springframework.cloud.gateway.server.mvc.handler.HandlerFunctions.http;
 import static org.springframework.web.servlet.function.RequestPredicates.path;
 
+/** Routes public API paths through discovery and records upstream failures in a circuit breaker. */
 @Configuration
 class GatewayRoutes {
 
@@ -27,6 +28,7 @@ class GatewayRoutes {
             try {
                 ServerResponse response = next.handle(request);
                 int status = response.statusCode().value();
+                // Keep application 202/404/502 responses intact; they can describe valid job states.
                 if (status == 500 || status == 503 || status == 504)
                     breaker.onError(System.nanoTime() - start, TimeUnit.NANOSECONDS, new UpstreamFailure(status));
                 else breaker.onSuccess(System.nanoTime() - start, TimeUnit.NANOSECONDS);

@@ -1,42 +1,46 @@
 # Filings RAG
 
-Filings RAG is a polyglot backend for finding annual reports and answering questions grounded in their contents. It combines Java microservices for client-facing requests and report acquisition with a Python service for PDF processing, retrieval, and AI-generated answers with page citations.
+Filings RAG discovers company filings from SEC EDGAR and answers questions using their contents. A Java API stores filings by SHA-256 hash, and a Python service extracts text, builds embeddings and BM25 indexes, and generates answers with citations.
 
-The project is under development. The Java API discovers and stores SEC filings, and Python indexes SEC HTML, text and existing PDF documents.
+SEC discovery covers annual 10-K, 20-F and 40-F filings, including amendments and older submissions. It covers SEC filers across exchanges; it is not restricted to NYSE companies. The user selects a ticker, not a company name.
 
 ## Architecture
 
 ```text
 Client
-  |
-  v
-Java API gateway :8080 (Eureka discovery + circuit breaker)
-  |
-  +--> Java API service --> SEC EDGAR --> PostgreSQL catalogue + filing bytes
-                            Python worker --> chunks and embeddings in pgvector
-  +--> Java API service --gRPC--> Python retrieval and Gemini answers
+  │ HTTP :8080
+  ▼
+API gateway ── Eureka discovery ──► API service :8081 ──► SEC EDGAR
+                                          │
+                                          ├──► nsecatalog: documents, jobs, files
+                                          └──► Python retrieval :50051 ──► Gemini
+                                                       │
+                                                       └──► nserag: chunks and pgvector
 ```
 
-- **Discovery service** (`discovery-service/`): Eureka registry on port 8761.
-- **API gateway** (`api-gateway/`): routes `/api/**` and `/ask` to the discovered API service and protects it with a circuit breaker.
-- **API service** (`api-service`): discovers annual SEC filings and downloads HTML or text to local storage. It exposes HTTP endpoints for report discovery and downloads.
-- **Retrieval service** (`retrieval-service/`): Python components for PDF text extraction, boilerplate removal, chunking, BM25 search, reciprocal rank fusion, and Gemini-based answer generation. Exploratory scripts exercise vector and hybrid search. It exposes hybrid retrieval and grounded answer generation over gRPC.
+- **Discovery service** (`discovery-service/`): Eureka registry, port 8761.
+- **API gateway** (`api-gateway/`): routes `/api/**` and `/ask` to the discovered API service. It preserves the path, query string and request body.
+- **API service** (`api-service/`): discovers and downloads filings, manages report-preparation jobs, and forwards questions to Python over gRPC.
+- **Retrieval service** (`retrieval-service/`): ingests PDFs and SEC HTML/text, stores chunks and embeddings, combines BM25 and vector retrieval, and generates grounded answers.
+- **PostgreSQL**: `nsecatalog` stores the catalogue and filing bytes; `nserag` stores retrieval chunks and pgvector embeddings. The databases are separate even when hosted by the same server.
+- **Kafka** is included in Compose and an answer publisher exists, but the current answer flow does not publish events.
 
-## Repository layout
+## Requirements
 
-```text
-discovery-service/  Eureka service registry
-api-gateway/        Java client-facing gateway
-api-service/        Java SEC filing discovery, download, and question-answering service
-retrieval-service/  Python PDF processing and retrieval service
-pom.xml             Maven aggregator for the Java services
+For local development, use Java 21, Python 3.12, [uv](https://docs.astral.sh/uv/), and PostgreSQL with the pgvector extension available. Each Java service has a Maven wrapper. Local defaults expect PostgreSQL on `localhost:5433`, with `nsecatalog` and `nserag` databases and an `admin` user. Create both databases before starting the services; the Java service applies catalogue Flyway migrations, and Python creates its retrieval schema.
+
+Set these values in your shell or an appropriate local environment file:
+
+```sh
+export SEC_USER_AGENT='Your Name your-email@example.com'
+export GEMINI_API_KEY='your-gemini-api-key'
 ```
 
-## Local development
+SEC requests require a descriptive user agent with contact information. Never commit credentials or real `.env` files. The Java SEC client limits itself to five requests per second per process; multiple processes share the SEC limit for their network. Gemini ingestion can incur API charges and rate limits.
 
-Requirements: Java 21, Python 3.12, and [uv](https://docs.astral.sh/uv/). The Java services include Maven wrappers. Dependencies must be available from the configured Maven and Python package repositories.
+## Run locally
 
-Start each service in a separate terminal from its directory. Start Eureka first, then the API service and gateway. Reimport Maven projects in IntelliJ so the new discovery module and run configuration are available.
+Reimport the Maven projects in IntelliJ after adding or changing modules. Start the following in separate terminals, in order:
 
 ```sh
 cd discovery-service
@@ -45,12 +49,6 @@ cd discovery-service
 
 ```sh
 cd api-service
-export SEC_USER_AGENT='Your Name your-email@example.com'
-./mvnw spring-boot:run
-```
-
-```sh
-cd api-gateway
 ./mvnw spring-boot:run
 ```
 
@@ -60,85 +58,104 @@ uv sync
 uv run python -m retrieval_service.server
 ```
 
-The Python gRPC server defaults to port 50051 and requires a Gemini API key and a PostgreSQL database with pgvector. See the retrieval service README for setup and ingestion. The Python service also polls the catalogue for downloaded filings and indexes them automatically.
-
-## SEC annual filings
-
-The Java API resolves a ticker through SEC EDGAR and returns 10-K, 20-F and 40-F filings, including amendments and historical submissions. This covers SEC filers across exchanges; it does not filter for the NYSE. Set a descriptive User-Agent with your name and contact email, as required by the SEC:
-
 ```sh
-export SEC_USER_AGENT='Your Name your-email@example.com'
-cd api-service
+cd api-gateway
 ./mvnw spring-boot:run
 ```
 
-The gateway is available on port 8080; the API service also listens directly on 8081. Eureka is available at `http://localhost:8761`. Registration and discovery can take a short time after startup. For example:
+The gateway listens on `http://localhost:8080`, the API service on `http://localhost:8081`, and Eureka on `http://localhost:8761`. Discovery can take a short time after startup. Use the gateway for client requests; direct access to port 8081 is useful for debugging. The IntelliJ **Discovery Service**, **API Service**, and **API Gateway** configurations can also start the Java services after the Maven modules are imported.
+
+The API datasource can be overridden with `CATALOG_JDBC_URL`, `CATALOG_DB_USER`, and `CATALOG_DB_PASSWORD`. Python uses `CATALOG_DSN` for the catalogue and `NSE_RAG_DSN` for retrieval storage. Both Java clients use `EUREKA_URL` to locate the registry. Set `EUREKA_ENABLED=false` to run the API service directly without Eureka; the gateway still needs service discovery to route requests. See the service configuration files for defaults.
+
+### Docker Compose
+
+From the repository root, set `SEC_USER_AGENT` and `GEMINI_API_KEY`, then run:
 
 ```sh
-curl http://localhost:8080/api/reports/INFY
-curl http://localhost:8080/api/reports/INFY/raw
-curl -X POST 'http://localhost:8080/api/reports/INFY/download?filingId=0001193125-26-270520'
-curl -X POST http://localhost:8080/api/reports/INFY/download-all
-curl http://localhost:8080/api/reports/INFY/status
+docker compose up --build
 ```
 
-The gateway counts connection failures and upstream HTTP 500, 503 and 504 responses toward the circuit breaker. It opens after at least five calls if 50% fail, then probes recovery after 30 seconds. Existing application responses such as 202, 404 and 502 pass through unchanged. While the circuit is open or the API cannot be reached, the gateway returns HTTP 503. Gateway connect and read timeouts are five and 180 seconds respectively.
-
-For Docker Compose, set `SEC_USER_AGENT` and `GEMINI_API_KEY` in your environment and run `docker compose up --build`. Compose provides the registry address to both Java services.
-
-Use an accession number returned by discovery as `filingId`. Downloads are saved locally by SHA-256 hash and recorded in the catalogue with status `FETCHED`. SEC HTML and text are stored separately in `sec_filing_files` and picked up by the Python ingestion worker. Citations from these unpaginated sources use page 0. Filings without a report date are listed but skipped by batch download because their fiscal year is unknown. The SEC limits request rates; the Java client limits itself to five requests per second per process.
-
-The direct `POST /api/filings/download` endpoint accepts an SEC archive URL, `symbol`, `fiscalYear`, and optional `filingId` and `publishedAt`. Existing PDF records remain available to the current retrieval service. For retrieval setup see the [Python README](retrieval-service/README.md).
-
-To restrict a question to an inclusive fiscal-year range, supply both `fromFiscalYear` and `toFiscalYear` (up to 50 years). Only filings in the range participate in status checks and retrieval:
-
-```sh
-curl -X POST http://localhost:8080/ask -H 'Content-Type: application/json' \
-  -d '{"symbol":"AAPL","fromFiscalYear":2017,"toFiscalYear":2026,"question":"What was total revenue in each fiscal year?"}'
-```
-
-The response maps each answer marker such as `[2]` to a `citationNumber` in `citedSources`. Each source includes its `chunkId`, document hash, page, and the exact retrieved `excerpt`. `retrievedSources` provides the same fields for all passages considered.
+Compose starts Eureka, the gateway, the API, retrieval, Kafka, and a pgvector-enabled PostgreSQL container. It uses its own PostgreSQL volume, `nserag` credentials, and host port 55432. The initialization script creates `nsecatalog` only when the PostgreSQL data volume is first initialized; an existing volume may need the database created separately.
 
 ## Prepare reports and ask
 
-Start a background job for up to ten inclusive fiscal years:
+The frontend can prepare an inclusive range of at most **ten fiscal years**. Start a job through the gateway:
 
 ```sh
-curl -X POST http://localhost:8080/api/report-jobs \
+curl -s -X POST http://localhost:8080/api/report-jobs \
   -H 'Content-Type: application/json' \
-  -d '{"symbol":"AAPL","fromFiscalYear":2017,"toFiscalYear":2026}'
+  -d '{"symbol":"AAPL","fromFiscalYear":2017,"toFiscalYear":2025}' | jq
 ```
 
-Poll `GET /api/report-jobs/{jobId}` every 60 seconds. The response contains progress counts and `ready: true` only when all selected reports are ingested. Its statuses include `QUEUED`, `DISCOVERING`, `DOWNLOADING`, `INDEXING`, `READY`, and `FAILED`. `cachedReports` counts filings that were already indexed. Missing filings or ingestion errors produce a `FAILED` status; `POST /api/report-jobs/{jobId}/retry` retries a failed job and requeues failed selected filings.
-
-When `ready` is true, submit the question separately against the exact prepared documents:
+The response contains a `jobId`. Poll with that value about every 60 seconds:
 
 ```sh
-curl -X POST http://localhost:8080/ask \
+curl -s http://localhost:8080/api/report-jobs/JOB_ID | jq
+```
+
+Statuses are `QUEUED`, `DISCOVERING`, `DOWNLOADING`, `INDEXING`, `READY`, and `FAILED`. The response includes progress counts, `cachedReports`, timestamps, `documentIds`, and `ready`. A job selects one non-amended annual filing per year, reuses filings already in the catalogue, and waits for Python to index them. It fails if a year has no matching filing or processing fails; the message identifies the issue. Unfinished jobs are resumed when the API restarts.
+
+Once `ready` is `true`, replace `JOB_ID` with the returned value and ask:
+
+```sh
+curl -s -X POST http://localhost:8080/ask \
   -H 'Content-Type: application/json' \
-  -d '{"jobId":"JOB_ID","question":"What was total revenue each year?"}'
+  -d '{"jobId":"JOB_ID","question":"What was total revenue in each fiscal year?"}' | jq
 ```
 
-The job survives API restarts. Start the Java service first so Flyway applies migrations, then start the Python worker. Gemini quota responses and transient embedding server errors are retried with bounded delays.
-
-## Retrieval experiments
-
-The Python scripts can process a local report and explore BM25, vector search, hybrid retrieval, and grounded answers. Set `GEMINI_API_KEY` in the environment or `retrieval-service/.env` for scripts that call Gemini. The sample PDF path is defined in `retrieval-service/scripts/common.py`; adjust it to match the report you downloaded. See the [retrieval service README](retrieval-service/README.md) for commands, caching details, and script descriptions.
-
-## Tests
-
-From the repository root, run Java tests with a Maven installation:
+`/ask` uses the exact documents selected by the job. To retry a failed preparation job and requeue its failed selected filings:
 
 ```sh
-mvn test
+curl -X POST http://localhost:8080/api/report-jobs/JOB_ID/retry
 ```
 
-Or run `./mvnw test` from each Java service directory. Run the Python tests and lint checks from `retrieval-service/`:
+You can also ask with a `symbol` and optional `fiscalYear`, with `symbol` plus both `fromFiscalYear` and `toFiscalYear` (at most 50 inclusive years), or with a `docId` for direct testing. A symbol-wide or year-range request checks every matching catalogue record: a failed record results in 502, and a pending record in 202. A job ID avoids including unrelated filings.
+
+## Discovery and downloads
+
+```sh
+# List annual filings and their accession numbers.
+curl -s http://localhost:8080/api/reports/INFY | jq
+
+# Inspect the current SEC submissions response.
+curl -s http://localhost:8080/api/reports/INFY/raw | jq
+
+# Download the filing identified by an accession number from the list.
+curl -X POST 'http://localhost:8080/api/reports/INFY/download?filingId=ACCESSION_NUMBER'
+
+# Download every discovered annual filing, then inspect catalogue status.
+curl -X POST http://localhost:8080/api/reports/INFY/download-all
+curl -s http://localhost:8080/api/reports/INFY/status | jq
+```
+
+`download-all` is synchronous and can fetch many filings. Its response contains a result or error per filing. Filings without an SEC report date are listed but skipped because their fiscal year is unknown. The direct `POST /api/filings/download` endpoint accepts an SEC archive `url`, `symbol`, and `fiscalYear`, with optional `filingId` and `publishedAt`.
+
+A download is stored under its SHA-256 hash and recorded with status `FETCHED`. SEC HTML/text bytes live in `sec_filing_files`, and legacy PDF bytes in `document_files`. The worker verifies the hash, extracts text, embeds the chunks, and sets the status to `INGESTED` or `FAILED`. Re-downloading the same content does not reset its status. Gemini rate-limit and transient server errors are retried with bounded delays; persistent failures can be retried through the job endpoint.
+
+## Citations and gateway failures
+
+Answer markers such as `[2]` map to `citationNumber` in `citedSources`. Each source contains a `docId`, `chunkId`, `excerpt`, and `page`; `retrievedSources` contains all passages considered. SEC HTML/text is not reliably paginated, so its page value is `0`. Generated answers and calculated percentages should be checked against the cited excerpts.
+
+The gateway counts connection failures and upstream HTTP 500, 503, and 504 responses toward its circuit breaker. After at least five calls, it opens if at least 50% fail and probes recovery after 30 seconds. Application responses such as 202, 404, and 502 pass through unchanged. An open circuit or unreachable API returns HTTP 503. Gateway connection and read timeouts are five and 180 seconds respectively.
+
+## Repository layout and tests
+
+```text
+discovery-service/  Eureka registry
+api-gateway/        Gateway routes and circuit breaker
+api-service/        SEC discovery, catalogue, report jobs, and question API
+retrieval-service/  Ingestion, indexing, retrieval, and answer generation
+proto/              Shared gRPC contract
+```
+
+Run `./mvnw test` in each Java service directory, or `mvn test` from the repository root if Maven is installed. From `retrieval-service/`, run:
 
 ```sh
 uv run pytest
 uv run ruff check src scripts
 ```
+
+Java generates protobuf bindings during the Maven build. After changing `proto/retrieval.proto`, regenerate Python bindings with `scripts/gen_proto.sh` from `retrieval-service/` and restart both services. See the [retrieval service README](retrieval-service/README.md) for retrieval experiments and service-specific setup.
 
 ## License
 

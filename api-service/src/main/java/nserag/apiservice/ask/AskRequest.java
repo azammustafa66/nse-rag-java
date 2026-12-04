@@ -3,6 +3,7 @@ package nserag.apiservice.ask;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.AssertTrue;
 
+/** Selects prepared documents, a direct document ID, or catalogue filings for a question. */
 public record AskRequest(
 		String symbol,
 		String fiscalYear,

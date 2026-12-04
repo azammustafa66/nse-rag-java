@@ -6,6 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.grpc.client.ImportGrpcClients;
 import nserag.retrieval.v1.RetrievalGrpc;
 
+/** Starts the API and imports the retrieval service's blocking gRPC stub. */
 @SpringBootApplication
 @ConfigurationPropertiesScan
 @ImportGrpcClients(target = "retrieval", types = RetrievalGrpc.RetrievalBlockingStub.class)

@@ -23,7 +23,7 @@ import nserag.apiservice.validator.URLValidator;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
-/** Downloads SEC HTML or text filings without sending them to the PDF worker. */
+/** Validates, downloads, hashes, and records SEC HTML or text filings for ingestion. */
 @Service
 @RequiredArgsConstructor
 public class FetchService {
@@ -33,10 +33,12 @@ public class FetchService {
     private final SecProperties props;
     private final DocumentCatalog catalog;
 
+    /** Downloads a caller-specified SEC archive URL and records the supplied metadata. */
     public DownloadResult download(DownloadRequest request) {
         return download(request.url(), request.symbol(), request.fiscalYear(), request.filingId(), request.publishedAt());
     }
 
+    /** Downloads a discovered report; a report date is required to identify its fiscal year. */
     public DownloadResult download(String url, AnnualReport report) {
         if (report.fiscalYear() == null)
             throw new IllegalArgumentException("SEC filing has no report date; fiscal year is unknown");
@@ -68,6 +70,7 @@ public class FetchService {
             URI target = current;
             FetchResult result = client.get().uri(target).exchange((request, response) -> {
                 int code = response.getStatusCode().value();
+                // Never let the HTTP client follow a redirect without checking its destination.
                 if (code >= 300 && code < 400) {
                     String location = response.getHeaders().getFirst("Location");
                     if (location == null) throw new InvalidDocumentException("SEC redirect has no location");

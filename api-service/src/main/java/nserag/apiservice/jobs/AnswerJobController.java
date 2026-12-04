@@ -5,6 +5,7 @@ import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+/** Starts, retries, and reports the status of asynchronous report-preparation jobs. */
 @RestController
 @RequestMapping("/api/report-jobs")
 public class AnswerJobController {

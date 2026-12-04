@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Locale;
 import java.time.OffsetDateTime;
 
+/** Exposes SEC filing discovery, downloads, and catalogue status by ticker. */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/reports")
@@ -30,6 +31,7 @@ public class ReportController {
                         d.getPublishedAt(), d.getStatus().name())).toList();
     }
 
+    /** Returns recent SEC submissions before annual-filing filtering. */
     @GetMapping("/{symbol}/raw")
     public SecSubmissions fetchRawReport(@PathVariable String symbol) {
         return reportService.fetchRaw(symbol);
@@ -40,6 +42,7 @@ public class ReportController {
         return reportService.fetchAnnualReports(symbol);
     }
 
+    /** Downloads one discovered filing by SEC accession number. */
     @PostMapping("/{symbol}/download")
     public DownloadResult downloadReports(@PathVariable String symbol, @RequestParam String filingId) {
         AnnualReport report = reportService.findReport(symbol, filingId);

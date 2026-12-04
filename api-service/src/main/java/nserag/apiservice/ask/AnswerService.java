@@ -25,7 +25,7 @@ public class AnswerService {
 	private final DocumentRepository documents;
 	private final AnswerJobService jobs;
 	/**
-	 * Answers a question against a stored document.
+	 * Resolves a question to prepared or catalogue documents and calls retrieval.
 	 *
 	 * <p>Retrieval and generation both happen in the Python service. This
 	 * maps its protobuf reply onto the HTTP contract.
@@ -74,6 +74,7 @@ public class AnswerService {
 		return ResponseEntity.ok(answerDocuments(docIds, request.question(), (request.fromFiscalYear() == null && (request.jobId() == null || request.jobId().isBlank())) ? TOP_K : Math.max(TOP_K, docIds.size() * 2)));
 	}
 
+	/** Maps the gRPC answer and its chunk-level citations to the HTTP response. */
 	public AskResponse answerDocuments(List<String> docIds, String question, int topK) {
 		AnswerResponse reply = retrieval.answer(docIds, question, topK);
 		return new AskResponse(
@@ -84,7 +85,5 @@ public class AnswerService {
 				reply.getRetrievedSourcesList().stream().map(s -> new AskResponse.Source(s.getDocId(), s.getPage(), s.getChunkId(), s.getExcerpt(), s.getCitationNumber())).toList(),
 				reply.getCitedSourcesList().stream().map(s -> new AskResponse.Source(s.getDocId(), s.getPage(), s.getChunkId(), s.getExcerpt(), s.getCitationNumber())).toList());
 
-		// AnswerPublisher goes here once it exists: build the event,
-		// publish, return. A broker failure must not fail this response.
 	}
 }

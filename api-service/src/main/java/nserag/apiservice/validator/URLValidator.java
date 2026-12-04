@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 /** Only allow SEC EDGAR archive files; validate redirects with the same rules. */
 @Component
 public class URLValidator {
+    /** Validates an initial or redirected SEC archive URL before an HTTP request. */
     public URI validate(String url) {
         try {
             URI uri = URI.create(url);

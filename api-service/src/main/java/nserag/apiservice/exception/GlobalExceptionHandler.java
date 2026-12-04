@@ -36,7 +36,6 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ResourceAccessException.class)
     public ProblemDetail handleUnreachable(ResourceAccessException e) {
-        // 503: "the service we depend on is unavailable right now".
         log.warn("SEC server unavailable");
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                 "Could not reach SEC: " + e.getMessage());
@@ -44,8 +43,6 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DisallowedUrlException.class)
     public ProblemDetail handleDisallowedUrl(DisallowedUrlException e) {
-        // 400, not 502: the CALLER asked for a URL we don't allow.
-        // NSE wasn't involved at all, because we never sent the request.
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
     }
 
