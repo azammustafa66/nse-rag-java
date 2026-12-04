@@ -1,20 +1,49 @@
 spring:
   application:
-    name: fetch-service
+    name: api-service
+  mvc:
+    problemdetails:
+      enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      properties:
+        spring.json.add.type.headers: false
+  grpc:
+    client:
+      channel:
+        retrieval:
+          target: ${RETRIEVAL_TARGET:static://localhost:50051}
+  datasource:
+    url: ${CATALOG_JDBC_URL:jdbc:postgresql://localhost:5433/nsecatalog}
+    username: ${CATALOG_DB_USER:admin}
+    password: ${CATALOG_DB_PASSWORD:admin}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+      open-in-view: false
+  flyway:
+    enabled: true
 
 server:
   port: 8081
+  error:
+    include-stacktrace: never
+    include-message: always
 
-# All our custom settings live under "nse:".
-nse:
-  base-url: https://www.nseindia.in
-  user-agent: IndianFilingsResearch/0.1
-  storage-dir: ./data/raw
-  allowed-hosts:
-    - www.nseindia.in
-    - www.nseindia.com
-    - nsearchives.nseindia.com
-    - nsearchives.nseindia.in
-    - www.bseindia.com
+sec:
+  user-agent: ${SEC_USER_AGENT:}
+  storage-dir: ${SEC_STORAGE_DIR:./data/raw}
   connect-timeout: 60s
   read-timeout: 300s
+
+# Disable for isolated development with EUREKA_ENABLED=false.
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: ${EUREKA_PREFER_IP:false}

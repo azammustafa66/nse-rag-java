@@ -13,19 +13,66 @@
     <groupId>nse-rag</groupId>
     <artifactId>api-service</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>fetch-service</name>
-    <description>Fetches NSE filings, stores PDFs, publishes filing.downloaded events</description>
+    <name>api-service</name>
+    <description>Discovers and stores SEC annual filings</description>
 
     <properties>
         <java.version>21</java.version>
         <resilience4j.version>2.4.0</resilience4j.version>
+        <spring-cloud.version>2026.0.0</spring-cloud.version>
         <minio.version>9.0.4</minio.version>
         <shedlock.version>7.12.0</shedlock.version>
         <wiremock.version>3.13.2</wiremock.version>
         <tomcat.version>11.0.29</tomcat.version>
     </properties>
 
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-grpc-client</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
         <!-- ========== Core web + actuator ========== -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -55,7 +102,6 @@
 
 
         <!-- ========== Object storage for PDFs (claim-check) ========== -->
-        <!-- Optional for v1: start with local disk, use this when you move to MinIO -->
         <dependency>
             <groupId>io.minio</groupId>
             <artifactId>minio</artifactId>
@@ -114,6 +160,15 @@
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>io.github.ascopes</groupId>
+                <artifactId>protobuf-maven-plugin</artifactId>
+                <configuration>
+                    <sourceDirectories>
+                        <sourceDirectory>${project.basedir}/../proto</sourceDirectory>
+                    </sourceDirectories>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

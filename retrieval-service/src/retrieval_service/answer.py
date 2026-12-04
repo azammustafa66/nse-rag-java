@@ -21,9 +21,12 @@ You will be given numbered excerpts from that report. Follow these rules:
    excerpt, stop.
 3. After every factual claim, cite the excerpt it came from in square
    brackets, like [2]. Use several if the claim needs them, like [1][3].
-4. If the excerpts do not contain the answer, reply with exactly
-   {NOT_FOUND} and nothing else. Do not guess, and do not explain what
-   you would have needed.
+4. If the excerpts only support part of the answer, provide that part with
+   citations and clearly identify what is missing. If they support none of it,
+   reply with exactly {NOT_FOUND} and nothing else. Never guess.
+5. When asked for percentage distribution, calculate percentages from cited
+   revenue figures and totals when available; label them as calculated and do
+   not add overlapping subtotals to their component categories.
 
 Be brief. Quote figures exactly as they appear, including currency and unit."""
 
@@ -51,7 +54,7 @@ def build_context(hits: list[Chunk]) -> str:
 	"""
 	blocks = []
 	for idx, chunk in enumerate(hits, 1):
-		blocks.append(f'[{idx}] {chunk.page}\n{chunk.text}')
+		blocks.append(f'[{idx}] document {chunk.doc_id}, page {chunk.page}\n{chunk.text}')
 
 	return '\n\n'.join(blocks)
 

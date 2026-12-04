@@ -13,27 +13,20 @@ pgvector extension available, and set the following in the environment or `.env`
 ```dotenv
 GEMINI_API_KEY=your-key
 NSE_RAG_DSN=postgresql://admin:admin@localhost:5433/nserag
+CATALOG_DSN=postgresql://admin:admin@localhost:5433/nsecatalog
 RETRIEVAL_PORT=50051
 ```
 
 `NSE_RAG_DSN` defaults to the value shown. The database user needs permission
 to create the `vector` extension and the tables and indexes on first ingestion.
-The gRPC port defaults to 50051. Install dependencies and ingest the sample PDF:
+The gRPC port defaults to 50051. Start the server with:
 
 ```sh
 uv sync
-uv run python scripts/ingest.py
 uv run python -m retrieval_service.server
 ```
 
-The ingestion script uses the PDF path and document ID in `scripts/common.py`.
-Adjust them to match your report. It skips a document when chunks with that ID
-already exist; it does not automatically replace an earlier ingestion. The server
-exposes `Retrieval/Retrieve`, gRPC health checking and reflection. The contract is
-in [`../proto/retrieval.proto`](../proto/retrieval.proto). Retrieval requires
-stored chunks and calls Gemini for query embeddings. The in-memory BM25 index is
-cached per document for the lifetime of the server, so restart the server after
-changing stored chunks.
+The worker polls `nsecatalog` for `FETCHED` documents stored in `document_files`. It verifies each PDF's hash, extracts and embeds its chunks, stores them in the retrieval database, and updates the catalogue status. Failed documents remain `FAILED` until explicitly reset to `FETCHED`. The server exposes retrieval, grounded answers, health checking and reflection. BM25 indexes are cached per document and invalidated when a document is re-indexed. API keys are required for Gemini embeddings and answers.
 
 ## Scripts
 
@@ -58,3 +51,9 @@ uv run pytest
 uv run pytest --doctest-modules src/retrieval_service
 uv run ruff check src scripts
 ```
+
+## Automatic SEC ingestion
+
+The worker polls the catalogue for SEC HTML and plain-text filings as well as PDFs. It verifies the SHA-256 document ID, extracts text, generates embeddings, and stores chunks for hybrid BM25 and vector retrieval. It marks each filing `INGESTED` or `FAILED`. SEC HTML and text do not provide reliable PDF page numbers, so their citations use page `0`. Restart the Python server to load worker changes.
+
+The Java service must run its Flyway migrations first, creating `sec_filing_files` in the catalogue. A Gemini API key and the configured PostgreSQL databases are required for actual ingestion.

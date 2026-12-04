@@ -1,3 +1,21 @@
 spring:
   application:
     name: api-gateway
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-stacktrace: never
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+resilience4j:
+  circuitbreaker:
+    instances:
+      apiService:
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 30s
+        permittedNumberOfCallsInHalfOpenState: 2

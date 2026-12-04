@@ -1,0 +1,11 @@
+.git
+.idea
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/target
+**/data
+**/.env
+**/.env.*
+!**/.env.example

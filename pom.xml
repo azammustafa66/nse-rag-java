@@ -8,8 +8,8 @@
   <name>Archetype - nse-rag</name>
   <url>http://maven.apache.org</url>
   <modules>
+    <module>discovery-service</module>
     <module>api-gateway</module>
     <module>api-service</module>
-    <module>query-service</module>
   </modules>
 </project>

@@ -31,9 +31,18 @@ message RetrieveResponse {
 }
 
 message AnswerRequest {
-  repeated string doc_id = 1;
+  string doc_id = 1;
   string question = 2;
   int32 top_k = 3;
+  repeated string doc_ids = 4;
+}
+
+message DocumentPage {
+  string doc_id = 1;
+  int32 page = 2;
+  string chunk_id = 3;
+  string excerpt = 4;
+  int32 citation_number = 5;
 }
 
 message AnswerResponse {
@@ -41,4 +50,6 @@ message AnswerResponse {
   repeated int32 cited_pages = 2;
   bool found = 3;                       // false when the excerpts did not contain it
   repeated int32 retrieved_pages = 4;   // what retrieval returned, for debugging
+  repeated DocumentPage cited_sources = 5;
+  repeated DocumentPage retrieved_sources = 6;
 }
