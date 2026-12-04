@@ -9,7 +9,7 @@
   <url>http://maven.apache.org</url>
   <modules>
     <module>api-gateway</module>
-    <module>fetch-service</module>
+    <module>api-service</module>
     <module>query-service</module>
   </modules>
 </project>

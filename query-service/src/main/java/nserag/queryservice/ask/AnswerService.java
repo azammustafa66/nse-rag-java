@@ -2,20 +2,17 @@ package nserag.queryservice.ask;
 
 import java.util.List;
 
+import lombok.RequiredArgsConstructor;
 import nserag.retrieval.v1.AnswerResponse;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class AnswerService {
 
 	private static final int TOP_K = 5;
 
 	private final RetrievalClient retrieval;
-
-	AnswerService(RetrievalClient retrieval) {
-		this.retrieval = retrieval;
-	}
-
 	/**
 	 * Answers a question against a stored document.
 	 *

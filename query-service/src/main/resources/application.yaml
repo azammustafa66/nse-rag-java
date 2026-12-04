@@ -1,6 +1,9 @@
 spring:
   application:
     name: query-service
+  mvc:
+    problemdetails:
+      enabled: true
   kafka:
     bootstrap-servers: localhost:9092
     producer:
@@ -16,3 +19,6 @@ spring:
 
 server:
   port: 8082
+  error:
+    include-stacktrace: never
+    include-message: always

@@ -11,7 +11,7 @@
     </parent>
 
     <groupId>nse-rag</groupId>
-    <artifactId>fetch-service</artifactId>
+    <artifactId>api-service</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>fetch-service</name>
     <description>Fetches NSE filings, stores PDFs, publishes filing.downloaded events</description>

@@ -21,7 +21,7 @@ Java API gateway (client entry point; routing in development)
 ```
 
 - **API gateway** (`api-gateway/`): Spring Boot application intended to handle client requests. Routing and integration with the other services are still to be implemented.
-- **Fetch service** (`fetch-service/`): discovers annual reports from NSE and downloads PDFs to local storage. It exposes HTTP endpoints for report discovery and downloads.
+- **Fetch service** (`api-service`): discovers annual reports from NSE and downloads PDFs to local storage. It exposes HTTP endpoints for report discovery and downloads.
 - **Retrieval service** (`retrieval-service/`): Python components for PDF text extraction, boilerplate removal, chunking, BM25 search, reciprocal rank fusion, and Gemini-based answer generation. Exploratory scripts exercise vector and hybrid search. It exposes hybrid retrieval over gRPC; answer generation is available through an exploratory script.
 
 ## Repository layout
@@ -72,7 +72,7 @@ curl http://localhost:8081/api/reports/INFY/raw
 curl -X POST 'http://localhost:8081/api/reports/INFY/download?filingId=FILING_ID'
 ```
 
-The service also accepts `POST /api/filings/download` with a JSON body containing a `url`. Downloads are restricted to configured hosts and saved by default under `fetch-service/data/raw` when the service is started from its directory. NSE availability and responses depend on the upstream service.
+The service also accepts `POST /api/filings/download` with a JSON body containing a `url`. Downloads are restricted to configured hosts and saved by default under `api-service` when the service is started from its directory. NSE availability and responses depend on the upstream service.
 
 ## Retrieval experiments
 
